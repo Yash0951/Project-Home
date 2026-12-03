@@ -96,7 +96,7 @@ export default function EntryGate({ onUnlock, onComplete }: EntryGateProps) {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <input
-                  type="text"
+                  type="password"
                   value={dateInput}
                   onChange={(e) => {
                     setDateInput(e.target.value);
@@ -134,7 +134,7 @@ export default function EntryGate({ onUnlock, onComplete }: EntryGateProps) {
 
             <div className="mt-6 pt-4 border-t border-dashed border-[#D8A7B1]/60 flex items-center justify-between font-[IBM_Plex_Mono] text-[10px] tracking-widest text-[#7A3B4B]/70 uppercase">
               <span>Vol. 01</span>
-              <span>07 · 12 · 2025</span>
+              <span>LOCKED</span>
             </div>
           </motion.div>
         </div>

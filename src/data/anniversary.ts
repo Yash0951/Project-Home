@@ -39,45 +39,18 @@ export const CHAPTER_NAV_ITEMS = [
 
 export const ENTRY_GATE = {
   eyebrow: 'ENTRY NO. 01 · PRIVATE ARCHIVE',
-  prompt: 'Enter our special date',
-  hint: 'Hint: the day our first chapter began (e.g. 7 Dec 2025)',
-  placeholder: '7 Dec 2025',
+  prompt: 'Enter private passkey',
+  hint: 'Private archive — restricted access',
+  placeholder: '••••••••••',
   submitLabel: 'Open the Envelope',
   errorLabel: 'Try again',
 };
 
 /**
- * Matches 7 Dec 2025 in common formats:
- * "7 Dec 2025", "07 Dec 2025", "7 December 2025", "07/12/2025",
- * "7/12/2025", "07-12-2025", "7-12-2025", "2025-12-07", "2025/12/07"
+ * Temporary private passkey lock.
  */
 export function isValidSpecialDate(raw: string): boolean {
-  const normalized = raw.trim().toLowerCase().replace(/\s+/g, ' ');
-  if (!normalized) return false;
-
-  const acceptedExact = new Set([
-    '7 dec 2025',
-    '07 dec 2025',
-    '7 december 2025',
-    '07 december 2025',
-    'dec 7 2025',
-    'dec 07 2025',
-    'december 7 2025',
-    'december 07 2025',
-    '7 dec, 2025',
-    '07 dec, 2025',
-    'dec 7, 2025',
-    'dec 07, 2025',
-  ]);
-  if (acceptedExact.has(normalized)) return true;
-
-  const dmyMatch = normalized.match(/^0?7[\/\-.\s]12[\/\-.\s]2025$/);
-  if (dmyMatch) return true;
-
-  const ymdMatch = normalized.match(/^2025[\/\-.\s]12[\/\-.\s]0?7$/);
-  if (ymdMatch) return true;
-
-  return false;
+  return raw.trim() === '8821927909';
 }
 
 export const HERO_CONTENT = {

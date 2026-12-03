@@ -129,11 +129,13 @@ export default function AnniversaryPage({ onNavigateClassic }: AnniversaryPagePr
   }, [fadeAudioTo]);
 
   return (
-    <div
-      className={`min-h-screen transition-colors duration-700 ${
-        isDarkZone ? 'bg-[#030203]' : 'stationery-grid'
-      }`}
-    >
+    <div className="relative min-h-screen">
+      {/* Fixed GPU-composited Blush Stationery base background */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-0 stationery-grid pointer-events-none"
+      />
+
       <audio
         ref={bgAudioRef}
         src={ANNIVERSARY_AUDIO.backgroundMusicUrl}
@@ -156,30 +158,18 @@ export default function AnniversaryPage({ onNavigateClassic }: AnniversaryPagePr
         />
       )}
 
-      <main>
+      <main className="relative z-10">
         <HeroSunset />
 
-        <div
-          className={`transition-colors duration-700 ${
-            isDarkZone ? 'bg-[#030203]' : 'stationery-grid'
-          }`}
-        >
-          <StoryTimeline />
-          <FilmstripReel />
-        </div>
+        <StoryTimeline />
+        <FilmstripReel />
 
         <FlashlightGame
           onDarkZoneChange={setIsDarkZone}
           onOpenVoiceNote={handleOpenVoiceNote}
         />
 
-        <div
-          className={`transition-colors duration-700 ${
-            isDarkZone ? 'bg-[#030203]' : 'stationery-grid'
-          }`}
-        >
-          <ClosingLetter onNavigateClassic={onNavigateClassic} />
-        </div>
+        <ClosingLetter onNavigateClassic={onNavigateClassic} />
       </main>
 
       <ShayariModal open={shayariOpen} onClose={handleCloseVoiceNote} />

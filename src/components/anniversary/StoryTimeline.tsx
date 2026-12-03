@@ -84,15 +84,15 @@ function FlipPolaroid({ chapter }: { chapter: StoryChapter }) {
 
 export default function StoryTimeline() {
   return (
-    <section id="story-chapters" className="relative py-20 sm:py-28 px-4 sm:px-6">
+    <section id="story-chapters" className="relative pt-8 sm:pt-12 pb-16 sm:pb-24 px-4 sm:px-6">
       <div className="max-w-4xl mx-auto">
         {/* Section Header */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.7 }}
-          className="text-center mb-16 sm:mb-20"
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 0.65, ease: 'easeOut' }}
+          className="text-center mb-12 sm:mb-16"
         >
           <p className="font-[IBM_Plex_Mono] text-[11px] tracking-[0.22em] uppercase text-[#9E475B] mb-3">
             DIARY TIMELINE · FOUR CHAPTERS
@@ -123,10 +123,10 @@ export default function StoryTimeline() {
               return (
                 <motion.article
                   key={chapter.id}
-                  initial={{ opacity: 0, y: 24 }}
+                  initial={{ opacity: 0, y: 20 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.2 }}
-                  transition={{ duration: 0.7, ease: 'easeOut' }}
+                  viewport={{ once: true, amount: 0.12 }}
+                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
                   className="relative"
                 >
                   {/* Timeline Dot Marker */}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence, useScroll, useTransform } from 'framer-motion';
+import { motion, AnimatePresence, useScroll, useSpring, useTransform } from 'framer-motion';
 import { HERO_CONTENT, HERO_TRAIL_PHOTOS } from '../../data/anniversary';
 
 interface TrailItem {
@@ -15,6 +15,7 @@ const MAX_TRAIL_ITEMS = 7;
 
 export default function HeroSunset() {
   const sectionRef = useRef<HTMLElement>(null);
+  const stickyRef = useRef<HTMLDivElement>(null);
   const [trail, setTrail] = useState<TrailItem[]>([]);
   const nextIdRef = useRef(1);
   const photoIdxRef = useRef(0);
@@ -25,51 +26,68 @@ export default function HeroSunset() {
   });
   const timeoutsRef = useRef<number[]>([]);
 
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start start', 'end start'],
-  });
-
-  // Sky background smoothly shifts from Blush Stationery -> Sunset Rose -> Twilight -> back to Blush Stationery
-  const skyBackground = useTransform(
-    scrollYProgress,
-    [0, 0.35, 0.65, 0.92, 1],
-    ['#FBF2F3', '#F5CDD6', '#A75065', '#2F1D26', '#FBF2F3']
-  );
-
-  // Sun descends toward the horizon as you scroll
-  const sunY = useTransform(scrollYProgress, [0, 0.72, 1], ['12vh', '68vh', '95vh']);
-  const sunScale = useTransform(scrollYProgress, [0, 0.6, 1], [1, 1.18, 0.85]);
-  const sunOpacity = useTransform(scrollYProgress, [0, 0.7, 0.94], [0.85, 0.95, 0]);
-  const sunColor = useTransform(
-    scrollYProgress,
-    [0, 0.45, 0.75],
-    ['#F7D5DC', '#E88FA1', '#D96B7E']
-  );
-
-  // Horizon silhouette mist & twilight warmth
-  const twilightOverlayOpacity = useTransform(scrollYProgress, [0.3, 0.68, 0.95], [0, 0.55, 0]);
-
-  // Text colors adapt gently so typography remains high-contrast across sunset
-  const headingColor = useTransform(
-    scrollYProgress,
-    [0, 0.48, 0.78, 0.96],
-    ['#2E1F24', '#2E1F24', '#FFFDFB', '#2E1F24']
-  );
-  const bodyColor = useTransform(
-    scrollYProgress,
-    [0, 0.48, 0.78, 0.96],
-    ['#4A353C', '#4A353C', '#F4CBD4', '#4A353C']
-  );
-
+  // Preload & decode all trail photos upfront so spawning never lags or stutters
   useEffect(() => {
+    HERO_TRAIL_PHOTOS.forEach((photo) => {
+      const img = new Image();
+      img.src = photo.imageUrl;
+      if (typeof img.decode === 'function') {
+        img.decode().catch(() => {});
+      }
+    });
+
     return () => {
       timeoutsRef.current.forEach((t) => window.clearTimeout(t));
     };
   }, []);
 
+  // offset: ['start start', 'end end'] completes the full sunset BEFORE the sticky Hero unpins
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start start', 'end end'],
+  });
+
+  // Spring smoothing keeps sunset and fades silky even during fast scrolling
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 90,
+    damping: 24,
+    restDelta: 0.001,
+  });
+
+  // GPU-composited opacity crossfades (zero full-screen background-color repaint lag)
+  const goldenSunsetOpacity = useTransform(smoothProgress, [0.04, 0.28, 0.56, 0.76], [0, 1, 0.75, 0]);
+  const deepRoseOpacity = useTransform(smoothProgress, [0.24, 0.48, 0.68, 0.86], [0, 1, 0.9, 0]);
+  const twilightOpacity = useTransform(smoothProgress, [0.44, 0.64, 0.78, 0.93], [0, 1, 0.85, 0]);
+  const returnLightOpacity = useTransform(smoothProgress, [0.72, 0.96], [0, 1]);
+
+  // Setting sun path (starts in upper sky, sets smoothly below horizon by ~0.72)
+  const sunY = useTransform(smoothProgress, [0, 0.4, 0.74], ['10vh', '48vh', '84vh']);
+  const sunScale = useTransform(smoothProgress, [0, 0.5, 0.75], [1, 1.18, 0.9]);
+  const sunOpacity = useTransform(smoothProgress, [0, 0.55, 0.74, 0.84], [0.9, 1, 0.55, 0]);
+  const sunColor = useTransform(
+    smoothProgress,
+    [0, 0.35, 0.65],
+    ['#F5C9D3', '#E88397', '#D65A72']
+  );
+
+  // Horizon silhouette & scroll hint
+  const horizonOpacity = useTransform(smoothProgress, [0.28, 0.58, 0.76, 0.94], [0, 0.85, 0.6, 0]);
+  const scrollHintOpacity = useTransform(smoothProgress, [0, 0.14], [1, 0]);
+
+  // Smooth text ink contrast adaptation
+  const headingColor = useTransform(
+    smoothProgress,
+    [0, 0.34, 0.48, 0.75, 0.88],
+    ['#2E1F24', '#2E1F24', '#FFFDFB', '#FFFDFB', '#2E1F24']
+  );
+  const bodyColor = useTransform(
+    smoothProgress,
+    [0, 0.34, 0.48, 0.75, 0.88],
+    ['#4A353C', '#4A353C', '#F4CBD4', '#F4CBD4', '#4A353C']
+  );
+
   const spawnPolaroid = useCallback((clientX: number, clientY: number, force = false) => {
-    const el = sectionRef.current;
+    const el = stickyRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
     if (clientY < rect.top || clientY > rect.bottom) return;
@@ -79,7 +97,7 @@ export default function HeroSunset() {
     const dy = clientY - lastSpawnRef.current.y;
     const dist = Math.hypot(dx, dy);
 
-    if (!force && (dist < 78 || now - lastSpawnRef.current.time < 120)) {
+    if (!force && (dist < 48 || now - lastSpawnRef.current.time < 55)) {
       return;
     }
 
@@ -89,12 +107,13 @@ export default function HeroSunset() {
     photoIdxRef.current += 1;
 
     const id = nextIdRef.current++;
-    const rotate = (Math.random() - 0.5) * 16;
+    const rotate = (Math.random() - 0.5) * 14;
     const localX = clientX - rect.left;
     const localY = clientY - rect.top;
 
     setTrail((prev) => {
-      const trimmed = prev.length >= MAX_TRAIL_ITEMS ? prev.slice(prev.length - (MAX_TRAIL_ITEMS - 1)) : prev;
+      const trimmed =
+        prev.length >= MAX_TRAIL_ITEMS ? prev.slice(prev.length - (MAX_TRAIL_ITEMS - 1)) : prev;
       return [
         ...trimmed,
         {
@@ -110,7 +129,7 @@ export default function HeroSunset() {
 
     const timer = window.setTimeout(() => {
       setTrail((prev) => prev.filter((item) => item.id !== id));
-    }, 1750);
+    }, 1350);
     timeoutsRef.current.push(timer);
   }, []);
 
@@ -138,46 +157,97 @@ export default function HeroSunset() {
       onPointerMove={handlePointerMove}
       onPointerDown={handlePointerDown}
       onTouchMove={handleTouchMove}
-      className="relative min-h-[145vh] overflow-hidden select-none"
+      className="relative h-[200vh] select-none"
     >
-      {/* Background Layer: Sunset Scroll */}
-      <motion.div
-        style={{ backgroundColor: skyBackground }}
-        className="sticky top-0 h-screen w-full overflow-hidden flex items-center justify-center"
+      {/* Sticky Viewport: Sunset completes 100% here before chapters slide in */}
+      <div
+        ref={stickyRef}
+        className="sticky top-0 h-screen w-full overflow-hidden flex items-center justify-center stationery-grid"
       >
-        {/* Subtle grid texture that gently fades during sunset */}
-        <div
-          className="absolute inset-0 pointer-events-none opacity-45"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, rgba(158, 71, 91, 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(158, 71, 91, 0.06) 1px, transparent 1px)',
-            backgroundSize: '24px 24px',
-          }}
+        {/* Sky Layer 1: Warm Peach-Rose Sunset */}
+        <motion.div
+          aria-hidden="true"
+          style={{ opacity: goldenSunsetOpacity, willChange: 'opacity' }}
+          className="absolute inset-0 pointer-events-none bg-gradient-to-b from-[#F7D1DA] via-[#EEA5B6] to-[#E37F95]"
+        />
+
+        {/* Sky Layer 2: Deep Sunset Rose */}
+        <motion.div
+          aria-hidden="true"
+          style={{ opacity: deepRoseOpacity, willChange: 'opacity' }}
+          className="absolute inset-0 pointer-events-none bg-gradient-to-b from-[#662E41] via-[#A4485E] to-[#DC7C8B]"
+        />
+
+        {/* Sky Layer 3: Evening Twilight */}
+        <motion.div
+          aria-hidden="true"
+          style={{ opacity: twilightOpacity, willChange: 'opacity' }}
+          className="absolute inset-0 pointer-events-none bg-gradient-to-b from-[#211319] via-[#40222E] to-[#743647]"
         />
 
         {/* Setting Sun disc */}
         <motion.div
+          aria-hidden="true"
           style={{
             y: sunY,
             scale: sunScale,
             opacity: sunOpacity,
             backgroundColor: sunColor,
+            willChange: 'transform, opacity',
           }}
-          className="absolute top-0 right-[12%] sm:right-[18%] w-36 h-36 sm:w-52 sm:h-52 rounded-full pointer-events-none shadow-[0_0_80px_rgba(232,143,161,0.45)]"
+          className="absolute top-0 right-[12%] sm:right-[18%] w-36 h-36 sm:w-52 sm:h-52 rounded-full pointer-events-none shadow-[0_0_90px_rgba(232,143,161,0.55)]"
         />
 
-        {/* Soft dusk horizon layer */}
+        {/* Soft Dusk Horizon silhouette */}
         <motion.div
-          style={{ opacity: twilightOverlayOpacity }}
-          className="absolute inset-x-0 bottom-0 h-1/2 pointer-events-none bg-gradient-to-t from-[#2E1F24]/80 via-[#7A3B4B]/30 to-transparent"
+          aria-hidden="true"
+          style={{ opacity: horizonOpacity, willChange: 'opacity' }}
+          className="absolute inset-x-0 bottom-0 h-[34vh] pointer-events-none bg-gradient-to-t from-[#211319] via-[#3A202B]/70 to-transparent"
         />
+
+        {/* Sky Layer 4: Smooth Fade Back into Blush Stationery Light Theme */}
+        <motion.div
+          aria-hidden="true"
+          style={{ opacity: returnLightOpacity, willChange: 'opacity' }}
+          className="absolute inset-0 pointer-events-none stationery-grid"
+        />
+
+        {/* Foreground Layer: Instant 60fps Photo Trail (pointer-events-none, GPU translate3d) */}
+        <div className="absolute inset-0 pointer-events-none z-30 overflow-hidden">
+          <AnimatePresence>
+            {trail.map((item) => (
+              <motion.div
+                key={item.id}
+                initial={{ opacity: 0, scale: 0.7, x: item.x, y: item.y, rotate: item.rotate - 5 }}
+                animate={{ opacity: 1, scale: 1, x: item.x, y: item.y, rotate: item.rotate }}
+                exit={{ opacity: 0, scale: 0.9, y: item.y + 18 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                style={{ willChange: 'transform, opacity' }}
+                className="absolute top-0 left-0 pointer-events-none"
+              >
+                <div className="-translate-x-1/2 -translate-y-1/2 relative bg-[#FFFDFB] p-1.5 pb-4 rounded-[2px] border border-[#D8A7B1]/65 shadow-lg shadow-[#2E1F24]/15 w-24 sm:w-28">
+                  <div className="masking-tape absolute -top-2 left-1/2 -translate-x-1/2 w-10 h-3 rotate-1" />
+                  <img
+                    src={item.imageUrl}
+                    alt={item.caption}
+                    decoding="async"
+                    className="w-full h-24 sm:h-28 object-cover rounded-[1px]"
+                  />
+                  <p className="font-[Caveat] text-xs sm:text-sm text-[#4A353C] text-center mt-1 leading-none truncate">
+                    {item.caption}
+                  </p>
+                </div>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
 
         {/* Hero Editorial Content */}
         <div className="relative z-20 max-w-2xl mx-auto px-6 text-center pointer-events-none">
           <motion.p
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.1 }}
+            transition={{ duration: 0.65, delay: 0.08 }}
             style={{ color: bodyColor }}
             className="font-[IBM_Plex_Mono] text-[11px] sm:text-xs tracking-[0.22em] uppercase mb-5"
           >
@@ -185,9 +255,9 @@ export default function HeroSunset() {
           </motion.p>
 
           <motion.h1
-            initial={{ opacity: 0, y: 18 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.85, delay: 0.2 }}
+            transition={{ duration: 0.75, delay: 0.16 }}
             style={{ color: headingColor }}
             className="font-[Cormorant_Garamond] text-5xl sm:text-6xl md:text-7xl font-semibold tracking-tight leading-[1.06] mb-6"
           >
@@ -197,7 +267,7 @@ export default function HeroSunset() {
           <motion.p
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.85, delay: 0.35 }}
+            transition={{ duration: 0.75, delay: 0.28 }}
             style={{ color: bodyColor }}
             className="font-[Inter] text-base sm:text-lg leading-relaxed max-w-xl mx-auto mb-9"
           >
@@ -208,7 +278,7 @@ export default function HeroSunset() {
           <motion.div
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.7, delay: 0.5 }}
+            transition={{ duration: 0.65, delay: 0.42 }}
             className="inline-flex flex-wrap items-center justify-center gap-3 sm:gap-4 px-5 py-3 bg-[#FFFDFB]/92 border-2 border-dashed border-[#9E475B]/55 rounded-sm shadow-sm"
           >
             <span className="font-[IBM_Plex_Mono] text-xs sm:text-sm font-medium text-[#2E1F24] tracking-wider">
@@ -222,8 +292,8 @@ export default function HeroSunset() {
 
           <motion.p
             initial={{ opacity: 0 }}
-            animate={{ opacity: 0.8 }}
-            transition={{ duration: 0.8, delay: 0.9 }}
+            animate={{ opacity: 0.82 }}
+            transition={{ duration: 0.7, delay: 0.65 }}
             style={{ color: bodyColor }}
             className="mt-8 font-[Caveat] text-lg sm:text-xl"
           >
@@ -233,13 +303,11 @@ export default function HeroSunset() {
 
         {/* Bottom scroll indicator */}
         <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.1, duration: 0.6 }}
+          style={{ opacity: scrollHintOpacity }}
           className="absolute bottom-7 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center gap-1"
         >
           <span className="font-[IBM_Plex_Mono] text-[10px] tracking-[0.2em] uppercase text-[#7A3B4B]/80">
-            Scroll
+            Scroll for sunset
           </span>
           <motion.span
             animate={{ y: [0, 5, 0] }}
@@ -249,39 +317,6 @@ export default function HeroSunset() {
             ↓
           </motion.span>
         </motion.div>
-      </motion.div>
-
-      {/* Foreground Layer: Photo Trail (pointer-events-none, capped at ~7 items) */}
-      <div className="absolute inset-0 pointer-events-none z-30 overflow-hidden">
-        <AnimatePresence>
-          {trail.map((item) => (
-            <motion.div
-              key={item.id}
-              initial={{ opacity: 0, scale: 0.65, rotate: item.rotate - 6 }}
-              animate={{ opacity: 1, scale: 1, rotate: item.rotate }}
-              exit={{ opacity: 0, scale: 0.88, y: 12 }}
-              transition={{ duration: 0.35, ease: 'easeOut' }}
-              style={{
-                left: item.x,
-                top: item.y,
-                transform: 'translate(-50%, -50%)',
-              }}
-              className="absolute pointer-events-none -translate-x-1/2 -translate-y-1/2"
-            >
-              <div className="relative bg-[#FFFDFB] p-1.5 pb-4 rounded-[2px] border border-[#D8A7B1]/60 shadow-lg shadow-[#2E1F24]/15 w-24 sm:w-28">
-                <div className="masking-tape absolute -top-2 left-1/2 -translate-x-1/2 w-10 h-3 rotate-1" />
-                <img
-                  src={item.imageUrl}
-                  alt={item.caption}
-                  className="w-full h-24 sm:h-28 object-cover rounded-[1px]"
-                />
-                <p className="font-[Caveat] text-xs sm:text-sm text-[#4A353C] text-center mt-1 leading-none truncate">
-                  {item.caption}
-                </p>
-              </div>
-            </motion.div>
-          ))}
-        </AnimatePresence>
       </div>
     </section>
   );

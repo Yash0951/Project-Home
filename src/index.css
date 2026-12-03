@@ -6,6 +6,9 @@
   --font-dancing: "Dancing Script", cursive;
   --font-poppins: "Poppins", sans-serif;
   --font-inter: "Inter", sans-serif;
+  --font-editorial: "Cormorant Garamond", Georgia, serif;
+  --font-hand: "Caveat", cursive;
+  --font-mono-label: "IBM Plex Mono", monospace;
 
   /* Custom Colors */
   --color-cream: #FFF8F0;
@@ -21,6 +24,16 @@
   --color-petal: #F0D5CE;
   --color-moonlight: #C9B8E8;
   --color-starlight: #FFE4B5;
+
+  /* Blush Stationery Tokens */
+  --color-stationery-bg: #FBF2F3;
+  --color-stationery-paper: #FFFDFB;
+  --color-ink-primary: #2E1F24;
+  --color-ink-body: #4A353C;
+  --color-ink-muted: #5C434B;
+  --color-rose-accent: #9E475B;
+  --color-rose-deep: #7A3B4B;
+  --color-rose-soft: #B85D70;
 }
 
 /* Global Styles */
@@ -365,4 +378,71 @@ body.comfort-mode input:focus-visible {
   stroke-dasharray: 283;
   stroke-dashoffset: 0;
   transition: stroke-dashoffset 1s ease;
+}
+
+/* ── Blush Stationery (Anniversary V2) ───────────────────────────── */
+body.anniversary-mode {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: #FBF2F3;
+  color: #2E1F24;
+  cursor: auto;
+}
+
+body.anniversary-mode button,
+body.anniversary-mode a,
+body.anniversary-mode [role="button"],
+body.anniversary-mode .cursor-pointer {
+  cursor: pointer;
+}
+
+.stationery-grid {
+  background-color: #FBF2F3;
+  background-image:
+    linear-gradient(to right, rgba(158, 71, 91, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(158, 71, 91, 0.065) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.ruled-paper {
+  background-color: #FFFDFB;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 27px,
+    rgba(158, 71, 91, 0.11) 27px,
+    rgba(158, 71, 91, 0.11) 28px
+  );
+  background-position: 0 14px;
+}
+
+.masking-tape {
+  background-color: rgba(244, 203, 212, 0.75);
+  border: 1px solid rgba(216, 167, 177, 0.6);
+  box-shadow: 0 1px 3px rgba(46, 31, 36, 0.06);
+}
+
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.filmstrip-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.filmstrip-scroll::-webkit-scrollbar-track {
+  background: rgba(46, 31, 36, 0.08);
+}
+
+.filmstrip-scroll::-webkit-scrollbar-thumb {
+  background: rgba(158, 71, 91, 0.45);
+  border-radius: 9999px;
 }

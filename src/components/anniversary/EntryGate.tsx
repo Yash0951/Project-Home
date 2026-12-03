@@ -1,6 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ENTRY_GATE, isValidSpecialDate } from '../../data/anniversary';
+import {
+  ENTRY_GATE_LOCKED,
+  ENTRY_GATE_PUBLIC,
+  isPublicAnniversaryMode,
+  isValidSpecialDate,
+} from '../../data/anniversary';
 
 interface EntryGateProps {
   onUnlock: () => void;
@@ -36,6 +41,19 @@ export default function EntryGate({ onUnlock, onComplete }: EntryGateProps) {
   const [errorCount, setErrorCount] = useState(0);
   const [showError, setShowError] = useState(false);
   const [shattering, setShattering] = useState(false);
+  const [isPublicMode, setIsPublicMode] = useState(() => isPublicAnniversaryMode());
+
+  useEffect(() => {
+    if (isPublicMode) return;
+    const id = window.setInterval(() => {
+      if (isPublicAnniversaryMode()) {
+        setIsPublicMode(true);
+      }
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, [isPublicMode]);
+
+  const gateCopy = isPublicMode ? ENTRY_GATE_PUBLIC : ENTRY_GATE_LOCKED;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,28 +100,28 @@ export default function EntryGate({ onUnlock, onComplete }: EntryGateProps) {
             <div className="masking-tape absolute -top-3 left-1/2 -translate-x-1/2 w-24 h-6 -rotate-1" />
 
             <p className="font-[IBM_Plex_Mono] text-[11px] tracking-[0.18em] uppercase text-[#7A3B4B] mb-3 text-center">
-              {ENTRY_GATE.eyebrow}
+              {gateCopy.eyebrow}
             </p>
 
             <h1 className="font-[Cormorant_Garamond] text-3xl sm:text-4xl font-semibold text-[#2E1F24] text-center leading-tight mb-2">
-              {ENTRY_GATE.prompt}
+              {gateCopy.prompt}
             </h1>
 
             <p className="font-[Caveat] text-lg text-[#5C434B] text-center mb-7">
-              {ENTRY_GATE.hint}
+              {gateCopy.hint}
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <input
-                  type="password"
+                  type={isPublicMode ? 'text' : 'password'}
                   value={dateInput}
                   onChange={(e) => {
                     setDateInput(e.target.value);
                     if (showError) setShowError(false);
                   }}
-                  placeholder={ENTRY_GATE.placeholder}
-                  aria-label={ENTRY_GATE.prompt}
+                  placeholder={gateCopy.placeholder}
+                  aria-label={gateCopy.prompt}
                   autoFocus
                   className="w-full px-4 py-3 bg-[#FBF2F3]/80 border border-[#D8A7B1] rounded-sm font-[IBM_Plex_Mono] text-sm sm:text-base text-center text-[#2E1F24] placeholder:text-[#7A3B4B]/40 focus:outline-none focus:border-[#9E475B] transition-colors"
                 />
@@ -117,7 +135,7 @@ export default function EntryGate({ onUnlock, onComplete }: EntryGateProps) {
                     exit={{ opacity: 0 }}
                     className="font-[IBM_Plex_Mono] text-xs text-[#9E475B] text-center tracking-wide"
                   >
-                    {ENTRY_GATE.errorLabel}
+                    {gateCopy.errorLabel}
                   </motion.p>
                 )}
               </AnimatePresence>
@@ -128,13 +146,13 @@ export default function EntryGate({ onUnlock, onComplete }: EntryGateProps) {
                 whileTap={{ scale: 0.985 }}
                 className="w-full py-3 px-5 bg-[#9E475B] hover:bg-[#7A3B4B] text-[#FFFDFB] font-[IBM_Plex_Mono] text-xs tracking-[0.16em] uppercase rounded-sm transition-colors shadow-sm"
               >
-                {ENTRY_GATE.submitLabel}
+                {gateCopy.submitLabel}
               </motion.button>
             </form>
 
             <div className="mt-6 pt-4 border-t border-dashed border-[#D8A7B1]/60 flex items-center justify-between font-[IBM_Plex_Mono] text-[10px] tracking-widest text-[#7A3B4B]/70 uppercase">
               <span>Vol. 01</span>
-              <span>LOCKED</span>
+              <span>{gateCopy.footerStamp}</span>
             </div>
           </motion.div>
         </div>

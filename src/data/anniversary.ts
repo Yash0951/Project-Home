@@ -37,21 +37,42 @@ export const CHAPTER_NAV_ITEMS = [
   { id: 'closing-letter', label: 'Letter', sub: 'Year 1' },
 ];
 
-export const ENTRY_GATE = {
+// Automatically switches from private passkey (8821927909) to the special date gate on 7 Dec 2026 00:00 IST
+export const PUBLIC_LAUNCH_TIME_MS = Date.parse('2026-12-07T00:00:00+05:30');
+
+export function isPublicAnniversaryMode(nowMs = Date.now()): boolean {
+  return nowMs >= PUBLIC_LAUNCH_TIME_MS;
+}
+
+export const ENTRY_GATE_LOCKED = {
+  eyebrow: 'ENTRY NO. 01 · PRIVATE ARCHIVE',
+  prompt: 'Enter private passkey',
+  hint: 'Private archive — restricted access',
+  placeholder: '••••••••••',
+  submitLabel: 'Open the Envelope',
+  errorLabel: 'Try again',
+  footerStamp: 'LOCKED',
+};
+
+export const ENTRY_GATE_PUBLIC = {
   eyebrow: 'ENTRY NO. 01 · PRIVATE ARCHIVE',
   prompt: 'Enter our special date',
   hint: 'Hint: the day our first chapter began (e.g. 7 Dec 2025)',
   placeholder: '7 Dec 2025',
   submitLabel: 'Open the Envelope',
   errorLabel: 'Try again',
+  footerStamp: '07 · 12 · 2025',
 };
 
 /**
- * Matches 7 Dec 2025 in common formats:
- * "7 Dec 2025", "07 Dec 2025", "7 December 2025", "07/12/2025",
- * "7/12/2025", "07-12-2025", "7-12-2025", "2025-12-07", "2025/12/07"
+ * Before 7 Dec 2026 00:00 IST: requires temporary private passkey (8821927909).
+ * On & after 7 Dec 2026 00:00 IST: automatically switches to 7 Dec 2025 in common formats.
  */
-export function isValidSpecialDate(raw: string): boolean {
+export function isValidSpecialDate(raw: string, nowMs = Date.now()): boolean {
+  if (!isPublicAnniversaryMode(nowMs)) {
+    return raw.trim() === '8821927909';
+  }
+
   const normalized = raw.trim().toLowerCase().replace(/\s+/g, ' ');
   if (!normalized) return false;
 
@@ -71,11 +92,8 @@ export function isValidSpecialDate(raw: string): boolean {
   ]);
   if (acceptedExact.has(normalized)) return true;
 
-  const dmyMatch = normalized.match(/^0?7[\/\-.\s]12[\/\-.\s]2025$/);
-  if (dmyMatch) return true;
-
-  const ymdMatch = normalized.match(/^2025[\/\-.\s]12[\/\-.\s]0?7$/);
-  if (ymdMatch) return true;
+  if (/^0?7[\/\-.\s]12[\/\-.\s]2025$/.test(normalized)) return true;
+  if (/^2025[\/\-.\s]12[\/\-.\s]0?7$/.test(normalized)) return true;
 
   return false;
 }

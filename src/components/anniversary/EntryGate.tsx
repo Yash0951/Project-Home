@@ -18,22 +18,30 @@ interface ShardSpec {
   dx: number;
   dy: number;
   rotate: number;
+  rotateX: number;
+  rotateY: number;
   delay: number;
+  sheenAngle: number;
 }
 
-// 12 interlocking triangular/polygonal shards covering the full viewport (0%..100%)
+// 16 interlocking shards radiating from center so the glass fracture & fly-away is crisp and unmistakable
 const GLASS_SHARDS: ShardSpec[] = [
-  { id: 0, clipPath: 'polygon(0% 0%, 34% 0%, 22% 38%, 0% 28%)', dx: -180, dy: -220, rotate: -26, delay: 0.04 },
-  { id: 1, clipPath: 'polygon(34% 0%, 68% 0%, 52% 32%, 22% 38%)', dx: -40, dy: -260, rotate: 18, delay: 0.02 },
-  { id: 2, clipPath: 'polygon(68% 0%, 100% 0%, 100% 34%, 52% 32%)', dx: 210, dy: -210, rotate: 30, delay: 0.05 },
-  { id: 3, clipPath: 'polygon(0% 28%, 22% 38%, 30% 66%, 0% 68%)', dx: -250, dy: -20, rotate: -34, delay: 0.03 },
-  { id: 4, clipPath: 'polygon(22% 38%, 52% 32%, 48% 58%, 30% 66%)', dx: -110, dy: -80, rotate: -19, delay: 0.0 },
-  { id: 5, clipPath: 'polygon(52% 32%, 100% 34%, 76% 62%, 48% 58%)', dx: 150, dy: -50, rotate: 24, delay: 0.01 },
-  { id: 6, clipPath: 'polygon(100% 34%, 100% 72%, 76% 62%)', dx: 260, dy: 40, rotate: 35, delay: 0.06 },
-  { id: 7, clipPath: 'polygon(0% 68%, 30% 66%, 24% 100%, 0% 100%)', dx: -210, dy: 220, rotate: -28, delay: 0.05 },
-  { id: 8, clipPath: 'polygon(30% 66%, 48% 58%, 56% 100%, 24% 100%)', dx: -60, dy: 250, rotate: 21, delay: 0.02 },
-  { id: 9, clipPath: 'polygon(48% 58%, 76% 62%, 80% 100%, 56% 100%)', dx: 90, dy: 260, rotate: -22, delay: 0.03 },
-  { id: 10, clipPath: 'polygon(76% 62%, 100% 72%, 100% 100%, 80% 100%)', dx: 230, dy: 230, rotate: 32, delay: 0.06 },
+  { id: 0, clipPath: 'polygon(0% 0%, 28% 0%, 34% 28%, 0% 24%)', dx: -260, dy: -260, rotate: -34, rotateX: 22, rotateY: -18, delay: 0.08, sheenAngle: 125 },
+  { id: 1, clipPath: 'polygon(28% 0%, 54% 0%, 49% 25%, 34% 28%)', dx: -70, dy: -310, rotate: -16, rotateX: 28, rotateY: 10, delay: 0.06, sheenAngle: 145 },
+  { id: 2, clipPath: 'polygon(54% 0%, 78% 0%, 67% 29%, 49% 25%)', dx: 95, dy: -300, rotate: 20, rotateX: -24, rotateY: 14, delay: 0.07, sheenAngle: 40 },
+  { id: 3, clipPath: 'polygon(78% 0%, 100% 0%, 100% 28%, 67% 29%)', dx: 280, dy: -240, rotate: 36, rotateX: 18, rotateY: 22, delay: 0.09, sheenAngle: 55 },
+  { id: 4, clipPath: 'polygon(0% 24%, 34% 28%, 27% 54%, 0% 56%)', dx: -320, dy: -30, rotate: -38, rotateX: -14, rotateY: -26, delay: 0.05, sheenAngle: 110 },
+  { id: 5, clipPath: 'polygon(34% 28%, 49% 25%, 51% 50%, 27% 54%)', dx: -160, dy: -110, rotate: -22, rotateX: 30, rotateY: -20, delay: 0.03, sheenAngle: 135 },
+  { id: 6, clipPath: 'polygon(49% 25%, 67% 29%, 72% 52%, 51% 50%)', dx: 155, dy: -120, rotate: 24, rotateX: -26, rotateY: 22, delay: 0.03, sheenAngle: 35 },
+  { id: 7, clipPath: 'polygon(67% 29%, 100% 28%, 100% 57%, 72% 52%)', dx: 330, dy: 25, rotate: 38, rotateX: 16, rotateY: 28, delay: 0.06, sheenAngle: 65 },
+  { id: 8, clipPath: 'polygon(0% 56%, 27% 54%, 32% 78%, 0% 82%)', dx: -300, dy: 140, rotate: -32, rotateX: -22, rotateY: -18, delay: 0.07, sheenAngle: 155 },
+  { id: 9, clipPath: 'polygon(27% 54%, 51% 50%, 48% 76%, 32% 78%)', dx: -135, dy: 165, rotate: 19, rotateX: 25, rotateY: -15, delay: 0.04, sheenAngle: 140 },
+  { id: 10, clipPath: 'polygon(51% 50%, 72% 52%, 69% 77%, 48% 76%)', dx: 140, dy: 170, rotate: -21, rotateX: -25, rotateY: 18, delay: 0.04, sheenAngle: 45 },
+  { id: 11, clipPath: 'polygon(72% 52%, 100% 57%, 100% 83%, 69% 77%)', dx: 310, dy: 150, rotate: 34, rotateX: 20, rotateY: 24, delay: 0.08, sheenAngle: 75 },
+  { id: 12, clipPath: 'polygon(0% 82%, 32% 78%, 25% 100%, 0% 100%)', dx: -240, dy: 290, rotate: -28, rotateX: -20, rotateY: -14, delay: 0.09, sheenAngle: 160 },
+  { id: 13, clipPath: 'polygon(32% 78%, 48% 76%, 53% 100%, 25% 100%)', dx: -65, dy: 320, rotate: 17, rotateX: -26, rotateY: 12, delay: 0.07, sheenAngle: 130 },
+  { id: 14, clipPath: 'polygon(48% 76%, 69% 77%, 77% 100%, 53% 100%)', dx: 85, dy: 320, rotate: -19, rotateX: 24, rotateY: -12, delay: 0.07, sheenAngle: 50 },
+  { id: 15, clipPath: 'polygon(69% 77%, 100% 83%, 100% 100%, 77% 100%)', dx: 260, dy: 290, rotate: 31, rotateX: -20, rotateY: 20, delay: 0.1, sheenAngle: 30 },
 ];
 
 export default function EntryGate({ onUnlock, onComplete }: EntryGateProps) {
@@ -65,7 +73,7 @@ export default function EntryGate({ onUnlock, onComplete }: EntryGateProps) {
       onUnlock();
       window.setTimeout(() => {
         onComplete();
-      }, 950);
+      }, 1150);
     } else {
       setShowError(true);
       setErrorCount((prev) => prev + 1);
@@ -74,11 +82,11 @@ export default function EntryGate({ onUnlock, onComplete }: EntryGateProps) {
 
   return (
     <div
-      className={`fixed inset-0 z-50 overflow-hidden ${
+      className={`fixed inset-0 z-50 overflow-hidden perspective-1000 ${
         shattering ? 'pointer-events-none' : ''
       }`}
     >
-      {/* Pre-shatter solid gate surface */}
+      {/* Pre-shatter solid gate surface (also cracks & recedes on shatter) */}
       {!shattering && (
         <div className="absolute inset-0 stationery-grid flex items-center justify-center p-4">
           <motion.div
@@ -158,42 +166,79 @@ export default function EntryGate({ onUnlock, onComplete }: EntryGateProps) {
         </div>
       )}
 
-      {/* Glass Shatter shards layer */}
+      {/* Dramatic Glass Shatter Sequence */}
       {shattering && (
         <div className="absolute inset-0">
-          {/* Brief fracture flash */}
+          {/* Contrast backdrop that briefly deepens so shards pop clearly, then fades smoothly */}
           <motion.div
-            initial={{ opacity: 0.45 }}
+            initial={{ opacity: 0.72 }}
             animate={{ opacity: 0 }}
-            transition={{ duration: 0.35 }}
-            className="absolute inset-0 bg-[#FFFDFB]"
+            transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0 bg-[#2E1F24]"
           />
 
+          {/* Radial impact flash */}
+          <motion.div
+            initial={{ opacity: 0.85, scale: 0.3 }}
+            animate={{ opacity: 0, scale: 1.9 }}
+            transition={{ duration: 0.45, ease: 'easeOut' }}
+            className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,253,251,0.95)_0%,rgba(244,203,212,0.5)_35%,transparent_70%)]"
+          />
+
+          {/* Crisp SVG fracture web that appears briefly right as the glass cracks */}
+          <motion.svg
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            initial={{ opacity: 0.95 }}
+            animate={{ opacity: 0 }}
+            transition={{ duration: 0.48, delay: 0.08, ease: 'easeOut' }}
+            className="absolute inset-0 w-full h-full z-20 pointer-events-none"
+          >
+            <g stroke="#FFFDFB" strokeWidth="0.35" strokeOpacity="0.95" fill="none">
+              <path d="M50 50 L28 0 M50 50 L54 0 M50 50 L78 0 M50 50 L100 28 M50 50 L100 57 M50 50 L100 83 M50 50 L77 100 M50 50 L53 100 M50 50 L25 100 M50 50 L0 82 M50 50 L0 56 M50 50 L0 24" />
+              <path d="M34 28 L49 25 L67 29 L72 52 L69 77 L48 76 L32 78 L27 54 Z" stroke="#9E475B" strokeOpacity="0.65" />
+            </g>
+          </motion.svg>
+
+          {/* 16 Flying Frosted Blush Glass Shards */}
           {GLASS_SHARDS.map((shard) => (
             <motion.div
               key={shard.id}
-              initial={{ x: 0, y: 0, rotate: 0, scale: 1, opacity: 1 }}
+              initial={{
+                x: 0,
+                y: 0,
+                rotate: 0,
+                rotateX: 0,
+                rotateY: 0,
+                scale: 1,
+                opacity: 1,
+              }}
               animate={{
                 x: shard.dx,
                 y: shard.dy,
                 rotate: shard.rotate,
-                scale: 0.86,
+                rotateX: shard.rotateX,
+                rotateY: shard.rotateY,
+                scale: 0.82,
                 opacity: 0,
               }}
               transition={{
-                duration: 0.82,
+                duration: 0.95,
                 delay: shard.delay,
-                ease: [0.22, 1, 0.36, 1],
+                ease: [0.16, 1, 0.3, 1],
               }}
-              style={{ clipPath: shard.clipPath }}
-              className="absolute inset-0 stationery-grid border border-[#D8A7B1]/50 shadow-2xl"
+              style={{
+                clipPath: shard.clipPath,
+                willChange: 'transform, opacity',
+                filter: 'drop-shadow(0 10px 18px rgba(46, 31, 36, 0.28))',
+              }}
+              className="absolute inset-0 z-10"
             >
-              {/* Subtle glass sheen + fracture tint */}
               <div
-                className="w-full h-full"
+                className="w-full h-full stationery-grid"
                 style={{
-                  background:
-                    'linear-gradient(135deg, rgba(255,253,251,0.55) 0%, rgba(244,203,212,0.28) 50%, rgba(158,71,91,0.12) 100%)',
+                  backgroundImage: `linear-gradient(${shard.sheenAngle}deg, rgba(255,253,251,0.88) 0%, rgba(244,203,212,0.58) 46%, rgba(158,71,91,0.34) 100%)`,
+                  boxShadow: 'inset 0 0 0 1.5px rgba(255, 253, 251, 0.85)',
                 }}
               />
             </motion.div>

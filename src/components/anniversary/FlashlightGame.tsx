@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence, useInView } from 'framer-motion';
+import {
+  motion,
+  AnimatePresence,
+  useMotionValueEvent,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'framer-motion';
 import { FLASHLIGHT_GAME } from '../../data/anniversary';
 
 interface FlashlightGameProps {
@@ -27,8 +34,6 @@ export default function FlashlightGame({
   const yesBtnRef = useRef<HTMLButtonElement>(null);
   const lastDodgeTimeRef = useRef<number>(0);
 
-  const isInView = useInView(sectionRef, { amount: 0.35 });
-
   const [torchPos, setTorchPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [hasMovedTorch, setHasMovedTorch] = useState(false);
 
@@ -40,10 +45,30 @@ export default function FlashlightGame({
   const [unlocked, setUnlocked] = useState(false);
   const [confetti, setConfetti] = useState<ConfettiPiece[]>([]);
 
-  // Notify parent when entering/leaving pitch-black zone
+  // Scroll-linked smooth fade in/out for pitch-black darkness (zero sudden jumps)
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start end', 'end start'],
+  });
+
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 75,
+    damping: 22,
+    restDelta: 0.001,
+  });
+
+  // Fades smoothly in as the game approaches viewport center, and smoothly out toward Closing Letter
+  const darknessOpacity = useTransform(smoothScroll, [0.06, 0.3, 0.72, 0.94], [0, 1, 1, 0]);
+
+  useMotionValueEvent(darknessOpacity, 'change', (latest) => {
+    onDarkZoneChange(!unlocked && latest > 0.45);
+  });
+
   useEffect(() => {
-    onDarkZoneChange(isInView && !unlocked);
-  }, [isInView, unlocked, onDarkZoneChange]);
+    if (unlocked) {
+      onDarkZoneChange(false);
+    }
+  }, [unlocked, onDarkZoneChange]);
 
   // Initialize torch near the center-top of the section and center Yes button cleanly
   useEffect(() => {
@@ -107,7 +132,6 @@ export default function FlashlightGame({
     const noCenterX = arenaWidth / 2 - 60;
     const noCenterY = arenaHeight / 2;
 
-    // Pick a new position meaningfully away from previous position and No button
     let nextX = pad + Math.random() * (maxX - pad);
     let nextY = pad + Math.random() * (maxY - pad);
 
@@ -115,7 +139,7 @@ export default function FlashlightGame({
       const candX = pad + Math.random() * (maxX - pad);
       const candY = pad + Math.random() * (maxY - pad);
       const farFromNo = Math.hypot(candX + btnW / 2 - noCenterX, candY + btnH / 2 - noCenterY) > 95;
-      const farFromPrev = !yesPos || Math.hypot(candX - yesPos.x, candY - yesPos.y) > 70;
+      const farFromPrev = Math.hypot(candX - yesPos.x, candY - yesPos.y) > 70;
       if (farFromNo && farFromPrev) {
         nextX = candX;
         nextY = candY;
@@ -190,12 +214,20 @@ export default function FlashlightGame({
       onPointerMove={handlePointerMove}
       onPointerDown={handlePointerDown}
       onTouchMove={handleTouchMove}
-      className={`relative min-h-[95vh] py-24 sm:py-32 px-4 sm:px-6 flex items-center justify-center overflow-hidden transition-colors duration-700 ${
-        unlocked ? 'bg-[#FBF2F3]' : 'bg-[#030203]'
-      }`}
+      className="relative min-h-[95vh] py-20 sm:py-28 px-4 sm:px-6 flex items-center justify-center overflow-hidden"
     >
+      {/* Full-viewport GPU-composited Pitch-Black Darkness Veil driven smoothly by scroll */}
+      <motion.div
+        aria-hidden="true"
+        style={{
+          opacity: unlocked ? 0 : darknessOpacity,
+          willChange: 'opacity',
+        }}
+        className="fixed inset-0 z-[15] bg-[#030203] pointer-events-none transition-opacity duration-700"
+      />
+
       {/* Main Interactive Card Container */}
-      <div className="relative z-10 w-full max-w-lg mx-auto">
+      <div className="relative z-20 w-full max-w-lg mx-auto">
         <div className="relative ruled-paper rounded-sm border border-[#D8A7B1]/75 shadow-2xl p-6 sm:p-10 overflow-hidden">
           <div className="masking-tape absolute -top-2.5 left-1/2 -translate-x-1/2 w-24 h-5 -rotate-1" />
 
@@ -338,12 +370,14 @@ export default function FlashlightGame({
         </div>
       </div>
 
-      {/* Pure Pitch-Black Flashlight Mask Overlay (~160px torch radius) */}
+      {/* Pure Pitch-Black Flashlight Mask Overlay (~160px torch radius) fading smoothly with scroll */}
       {!unlocked && (
-        <div
+        <motion.div
           aria-hidden="true"
-          className="absolute inset-0 z-20 pointer-events-none transition-opacity duration-500"
+          className="absolute inset-0 z-30 pointer-events-none"
           style={{
+            opacity: darknessOpacity,
+            willChange: 'opacity',
             background: `radial-gradient(circle 160px at ${torchPos.x}px ${torchPos.y}px, rgba(255, 248, 240, 0.04) 0%, rgba(3, 2, 3, 0.35) 58%, rgba(3, 2, 3, 0.992) 92%, #030203 100%)`,
           }}
         />

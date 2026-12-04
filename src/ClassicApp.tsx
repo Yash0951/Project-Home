@@ -19,7 +19,7 @@ import MusicPlayer from './components/MusicPlayer';
 import InteractiveFeatures from './components/InteractiveFeatures';
 import EasterEggs from './components/EasterEggs';
 
-function MainContent() {
+function MainContent({ onNavigateAnniversary }: { onNavigateAnniversary?: () => void }) {
   const { comfortMode, hasEntered } = useApp();
 
   if (!hasEntered) {
@@ -87,7 +87,7 @@ function MainContent() {
       </div>
 
       {/* Navigation */}
-      <Navigation />
+      <Navigation onNavigateAnniversary={onNavigateAnniversary} />
 
       {/* Main Content Sections */}
       <div className="relative z-10">
@@ -217,10 +217,10 @@ function SectionDivider() {
   );
 }
 
-export default function ClassicApp() {
+export default function ClassicApp({ onNavigateAnniversary }: { onNavigateAnniversary?: () => void }) {
   return (
     <AppProvider>
-      <MainContent />
+      <MainContent onNavigateAnniversary={onNavigateAnniversary} />
     </AppProvider>
   );
 }

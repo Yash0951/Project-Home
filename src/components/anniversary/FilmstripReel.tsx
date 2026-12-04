@@ -1,34 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { FILMSTRIP_FRAMES } from '../../data/anniversary';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const LOOP_SETS = [0, 1, 2];
 
 export default function FilmstripReel() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const stripContainerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
   const setWidthRef = useRef<number>(0);
   const initializedRef = useRef(false);
   const isWrappingRef = useRef(false);
 
-  const targetScrollRef = useRef<number>(0);
-  const currentScrollRef = useRef<number>(0);
-  const rafRef = useRef<number | null>(null);
-  const isAnimatingRef = useRef(false);
+  const glideTweenRef = useRef<gsap.core.Tween | null>(null);
+  const scrollProxyRef = useRef<{ x: number }>({ x: 0 });
 
   const isDraggingRef = useRef(false);
   const dragStartXRef = useRef(0);
   const dragStartScrollRef = useRef(0);
   const [dragging, setDragging] = useState(false);
 
-  const stopGlide = () => {
-    if (rafRef.current !== null) {
-      window.cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-    isAnimatingRef.current = false;
-  };
-
-  // Keep scrollLeft inside the middle copy [setWidth, 2 * setWidth) for seamless infinite looping
   const normalizeLoopPosition = useCallback(() => {
     const el = scrollRef.current;
     const setWidth = setWidthRef.current;
@@ -44,8 +39,7 @@ export default function FilmstripReel() {
     if (shift !== 0) {
       isWrappingRef.current = true;
       el.scrollLeft += shift;
-      targetScrollRef.current += shift;
-      currentScrollRef.current += shift;
+      scrollProxyRef.current.x += shift;
       dragStartScrollRef.current += shift;
       window.requestAnimationFrame(() => {
         isWrappingRef.current = false;
@@ -64,8 +58,7 @@ export default function FilmstripReel() {
         if (!initializedRef.current) {
           isWrappingRef.current = true;
           el.scrollLeft = w;
-          targetScrollRef.current = w;
-          currentScrollRef.current = w;
+          scrollProxyRef.current.x = w;
           initializedRef.current = true;
           window.requestAnimationFrame(() => {
             isWrappingRef.current = false;
@@ -80,53 +73,64 @@ export default function FilmstripReel() {
 
     return () => {
       ro.disconnect();
-      stopGlide();
+      glideTweenRef.current?.kill();
     };
   }, []);
 
-  const glideTo = (nextTarget: number) => {
+  // GSAP ScrollTrigger entrance for the filmstrip reel
+  useEffect(() => {
+    if (!sectionRef.current || !stripContainerRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        stripContainerRef.current,
+        { opacity: 0, y: 20 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.85,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: stripContainerRef.current,
+            start: 'top 86%',
+            once: true,
+          },
+        }
+      );
+    }, sectionRef);
+
+    return () => ctx.revert();
+  }, []);
+
+  const glideBy = (delta: number) => {
     const el = scrollRef.current;
     if (!el) return;
-    targetScrollRef.current = nextTarget;
 
-    if (!isAnimatingRef.current) {
-      currentScrollRef.current = el.scrollLeft;
-      isAnimatingRef.current = true;
+    const currentTarget = glideTweenRef.current
+      ? (glideTweenRef.current.vars.x as number)
+      : el.scrollLeft;
 
-      const tick = () => {
-        const node = scrollRef.current;
-        if (!node) {
-          stopGlide();
-          return;
-        }
-        const diff = targetScrollRef.current - currentScrollRef.current;
-        if (Math.abs(diff) < 0.6) {
-          node.scrollLeft = targetScrollRef.current;
-          currentScrollRef.current = targetScrollRef.current;
-          normalizeLoopPosition();
-          stopGlide();
-          return;
-        }
-        currentScrollRef.current += diff * 0.14;
-        node.scrollLeft = currentScrollRef.current;
+    scrollProxyRef.current.x = el.scrollLeft;
+    glideTweenRef.current?.kill();
+
+    glideTweenRef.current = gsap.to(scrollProxyRef.current, {
+      x: currentTarget + delta,
+      duration: 0.72,
+      ease: 'power3.out',
+      onUpdate: () => {
+        if (!scrollRef.current) return;
+        scrollRef.current.scrollLeft = scrollProxyRef.current.x;
         normalizeLoopPosition();
-        rafRef.current = window.requestAnimationFrame(tick);
-      };
-
-      rafRef.current = window.requestAnimationFrame(tick);
-    }
-  };
-
-  const nudgeScroll = (dir: -1 | 1) => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const base = isAnimatingRef.current ? targetScrollRef.current : el.scrollLeft;
-    glideTo(base + dir * 380);
+      },
+      onComplete: () => {
+        glideTweenRef.current = null;
+      },
+    });
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== 'mouse' || !scrollRef.current) return;
-    stopGlide();
+    glideTweenRef.current?.kill();
+    glideTweenRef.current = null;
     isDraggingRef.current = true;
     setDragging(true);
     dragStartXRef.current = e.clientX;
@@ -147,7 +151,11 @@ export default function FilmstripReel() {
   };
 
   return (
-    <section aria-label="Memory Filmstrip Reel" className="py-10 sm:py-14">
+    <section
+      ref={sectionRef}
+      aria-label="Memory Filmstrip Reel"
+      className="py-10 sm:py-14"
+    >
       <div className="max-w-5xl mx-auto px-4 sm:px-6 mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="font-[IBM_Plex_Mono] text-[11px] tracking-[0.2em] uppercase text-[#9E475B] mb-2">
@@ -161,7 +169,7 @@ export default function FilmstripReel() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => nudgeScroll(-1)}
+            onClick={() => glideBy(-380)}
             aria-label="Scroll filmstrip left"
             className="px-3.5 py-1.5 rounded-sm bg-[#FFFDFB] border border-[#D8A7B1]/70 text-[#2E1F24] hover:border-[#9E475B] font-[IBM_Plex_Mono] text-xs transition-colors"
           >
@@ -169,7 +177,7 @@ export default function FilmstripReel() {
           </button>
           <button
             type="button"
-            onClick={() => nudgeScroll(1)}
+            onClick={() => glideBy(380)}
             aria-label="Scroll filmstrip right"
             className="px-3.5 py-1.5 rounded-sm bg-[#FFFDFB] border border-[#D8A7B1]/70 text-[#2E1F24] hover:border-[#9E475B] font-[IBM_Plex_Mono] text-xs transition-colors"
           >
@@ -178,12 +186,9 @@ export default function FilmstripReel() {
         </div>
       </div>
 
-      {/* Infinite-loop horizontal Filmstrip Reel */}
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.12 }}
-        transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+      {/* Infinite-loop horizontal Filmstrip Reel with GSAP momentum */}
+      <div
+        ref={stripContainerRef}
         className="w-full bg-[#24171B] border-y border-[#3B262D] shadow-lg shadow-[#2E1F24]/15"
       >
         <div className="filmstrip-sprockets" aria-hidden="true" />
@@ -196,13 +201,10 @@ export default function FilmstripReel() {
           onPointerUp={endDrag}
           onPointerLeave={endDrag}
           onWheel={(e) => {
-            if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-              return;
-            }
-            if (e.shiftKey && scrollRef.current) {
+            if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+            if (e.shiftKey) {
               e.preventDefault();
-              const base = isAnimatingRef.current ? targetScrollRef.current : scrollRef.current.scrollLeft;
-              glideTo(base + e.deltaY * 1.35);
+              glideBy(e.deltaY * 1.45);
             }
           }}
           className={`filmstrip-scroll flex items-stretch gap-4 sm:gap-5 overflow-x-auto px-4 sm:px-8 py-3 select-none ${
@@ -247,7 +249,7 @@ export default function FilmstripReel() {
         </div>
 
         <div className="filmstrip-sprockets" aria-hidden="true" />
-      </motion.div>
+      </div>
     </section>
   );
 }

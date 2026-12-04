@@ -1,22 +1,52 @@
-import { motion } from 'framer-motion';
+import { useEffect, useRef } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { CLOSING_LETTER } from '../../data/anniversary';
+
+gsap.registerPlugin(ScrollTrigger);
 
 interface ClosingLetterProps {
   onNavigateClassic: () => void;
 }
 
 export default function ClosingLetter({ onNavigateClassic }: ClosingLetterProps) {
+  const sectionRef = useRef<HTMLElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!sectionRef.current || !cardRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        cardRef.current,
+        { opacity: 0, y: 28 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.9,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: cardRef.current,
+            start: 'top 84%',
+            once: true,
+          },
+        }
+      );
+    }, sectionRef);
+
+    return () => ctx.revert();
+  }, []);
+
   return (
-    <section id="closing-letter" className="relative py-24 sm:py-32 px-4 sm:px-6">
+    <section
+      id="closing-letter"
+      ref={sectionRef}
+      className="relative py-24 sm:py-32 px-4 sm:px-6"
+    >
       <div className="max-w-2xl mx-auto">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.25 }}
-          transition={{ duration: 0.75, ease: 'easeOut' }}
+        <div
+          ref={cardRef}
           className="relative ruled-paper p-8 sm:p-12 rounded-sm border border-[#D8A7B1]/75 shadow-lg shadow-[#9E475B]/8"
         >
-          {/* Masking tape corners */}
           <div className="masking-tape absolute -top-2.5 left-8 w-20 h-5 -rotate-2" />
           <div className="masking-tape absolute -top-2.5 right-8 w-20 h-5 rotate-2" />
 
@@ -47,9 +77,8 @@ export default function ClosingLetter({ onNavigateClassic }: ClosingLetterProps)
               {CLOSING_LETTER.signedName}
             </p>
           </div>
-        </motion.div>
+        </div>
 
-        {/* Tiny Footer Link to /classic */}
         <footer className="mt-14 text-center">
           <a
             href="/classic"

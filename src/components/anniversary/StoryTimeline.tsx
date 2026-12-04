@@ -1,28 +1,55 @@
-import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { STORY_CHAPTERS, StoryChapter } from '../../data/anniversary';
+
+gsap.registerPlugin(ScrollTrigger);
 
 function FlipPolaroid({ chapter }: { chapter: StoryChapter }) {
   const [flipped, setFlipped] = useState(false);
+  const flipCardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!flipCardRef.current) return;
+    gsap.set(flipCardRef.current, {
+      rotation: chapter.tilt,
+      rotationY: 0,
+      transformPerspective: 1000,
+      force3D: true,
+    });
+  }, [chapter.tilt]);
+
+  const toggleFlip = () => {
+    const next = !flipped;
+    setFlipped(next);
+    if (flipCardRef.current) {
+      gsap.to(flipCardRef.current, {
+        rotationY: next ? 180 : 0,
+        duration: 0.72,
+        ease: 'power3.inOut',
+        transformPerspective: 1000,
+        force3D: true,
+      });
+    }
+  };
 
   return (
     <div
       className="perspective-1000 w-full max-w-[300px] sm:max-w-[320px] mx-auto cursor-pointer select-none"
-      onClick={() => setFlipped((prev) => !prev)}
+      onClick={toggleFlip}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          setFlipped((prev) => !prev);
+          toggleFlip();
         }
       }}
       role="button"
       tabIndex={0}
       aria-label={`${chapter.polaroidCaption}. ${flipped ? 'Tap to see photo' : 'Tap to flip for secret note'}`}
     >
-      <motion.div
-        animate={{ rotateY: flipped ? 180 : 0 }}
-        transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-        style={{ transform: `rotate(${chapter.tilt}deg)` }}
+      <div
+        ref={flipCardRef}
+        style={{ willChange: 'transform' }}
         className="relative preserve-3d w-full aspect-[4/5]"
       >
         {/* Front Face: Polaroid Photo */}
@@ -30,7 +57,6 @@ function FlipPolaroid({ chapter }: { chapter: StoryChapter }) {
           className="backface-hidden absolute inset-0 bg-[#FFFDFB] p-3 pb-12 rounded-[2px] border border-[#D8A7B1]/60 shadow-md shadow-[#2E1F24]/10 flex flex-col"
           style={{ transform: 'rotateY(0deg)' }}
         >
-          {/* Masking tape */}
           <div className="masking-tape absolute -top-2.5 left-1/2 -translate-x-1/2 w-20 h-5 -rotate-1 z-10" />
 
           <div className="relative flex-1 overflow-hidden bg-[#FBF2F3] rounded-[1px]">
@@ -38,6 +64,7 @@ function FlipPolaroid({ chapter }: { chapter: StoryChapter }) {
               src={chapter.photoUrl}
               alt={chapter.polaroidCaption}
               loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover"
             />
           </div>
@@ -77,23 +104,89 @@ function FlipPolaroid({ chapter }: { chapter: StoryChapter }) {
             </span>
           </div>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }
 
 export default function StoryTimeline() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+
+    const ctx = gsap.context(() => {
+      if (headerRef.current) {
+        gsap.fromTo(
+          headerRef.current,
+          { opacity: 0, y: 24 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.85,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: headerRef.current,
+              start: 'top 86%',
+              once: true,
+            },
+          }
+        );
+      }
+
+      const articles = section.querySelectorAll<HTMLElement>('[data-chapter-row]');
+      articles.forEach((article) => {
+        gsap.fromTo(
+          article,
+          { opacity: 0, y: 26 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.68,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: article,
+              start: 'top 88%',
+              fastScrollEnd: true,
+              once: true,
+            },
+          }
+        );
+
+        const polaroidWrap = article.querySelector<HTMLElement>('[data-polaroid-parallax]');
+        if (polaroidWrap) {
+          gsap.fromTo(
+            polaroidWrap,
+            { y: 16, force3D: true },
+            {
+              y: -16,
+              ease: 'none',
+              force3D: true,
+              scrollTrigger: {
+                trigger: article,
+                start: 'top bottom',
+                end: 'bottom top',
+                scrub: 1.4,
+              },
+            }
+          );
+        }
+      });
+    }, sectionRef);
+
+    return () => ctx.revert();
+  }, []);
+
   return (
-    <section id="story-chapters" className="relative pt-8 sm:pt-12 pb-16 sm:pb-24 px-4 sm:px-6">
+    <section
+      id="story-chapters"
+      ref={sectionRef}
+      className="relative pt-8 sm:pt-12 pb-16 sm:pb-24 px-4 sm:px-6"
+    >
       <div className="max-w-4xl mx-auto">
-        {/* Section Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.25 }}
-          transition={{ duration: 0.65, ease: 'easeOut' }}
-          className="text-center mb-12 sm:mb-16"
-        >
+        <div ref={headerRef} className="text-center mb-12 sm:mb-16">
           <p className="font-[IBM_Plex_Mono] text-[11px] tracking-[0.22em] uppercase text-[#9E475B] mb-3">
             DIARY TIMELINE · FOUR CHAPTERS
           </p>
@@ -103,11 +196,10 @@ export default function StoryTimeline() {
           <p className="font-[Inter] text-base sm:text-lg text-[#5C434B] max-w-xl mx-auto">
             Har tasveer ke peeche ek chhoti si baat chhupi hai — kisi bhi Polaroid par tap karke uska pichhla panna padho.
           </p>
-        </motion.div>
+        </div>
 
         {/* Vertical Dashed Diary Timeline */}
         <div className="relative">
-          {/* Vertical dashed line */}
           <div
             aria-hidden="true"
             className="hidden md:block absolute left-1/2 top-0 bottom-0 -translate-x-1/2 border-l-2 border-dashed border-[#D8A7B1]/80"
@@ -121,22 +213,13 @@ export default function StoryTimeline() {
             {STORY_CHAPTERS.map((chapter, idx) => {
               const isEven = idx % 2 === 0;
               return (
-                <motion.article
-                  key={chapter.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.12 }}
-                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-                  className="relative"
-                >
-                  {/* Timeline Dot Marker */}
+                <article key={chapter.id} data-chapter-row className="relative">
                   <div
                     aria-hidden="true"
                     className="absolute left-4 md:left-1/2 top-6 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-[#9E475B] ring-4 ring-[#FBF2F3] z-10"
                   />
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 items-center pl-10 md:pl-0">
-                    {/* Story Card */}
                     <div className={isEven ? 'md:pr-8' : 'md:order-2 md:pl-8'}>
                       <div className="relative ruled-paper p-6 sm:p-8 rounded-sm border border-[#D8A7B1]/70 shadow-sm shadow-[#9E475B]/5">
                         <div className="masking-tape absolute -top-2.5 left-6 w-16 h-4 -rotate-2" />
@@ -166,12 +249,14 @@ export default function StoryTimeline() {
                       </div>
                     </div>
 
-                    {/* Interactive Flip Polaroid */}
-                    <div className={isEven ? 'md:pl-8' : 'md:order-1 md:pr-8'}>
+                    <div
+                      data-polaroid-parallax
+                      className={isEven ? 'md:pl-8' : 'md:order-1 md:pr-8'}
+                    >
                       <FlipPolaroid chapter={chapter} />
                     </div>
                   </div>
-                </motion.article>
+                </article>
               );
             })}
           </div>

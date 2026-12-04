@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Lenis from 'lenis';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ANNIVERSARY_AUDIO } from '../../data/anniversary';
 import EntryGate from './EntryGate';
 import TopControls from './TopControls';
@@ -9,6 +12,8 @@ import FlashlightGame from './FlashlightGame';
 import ShayariModal from './ShayariModal';
 import ClosingLetter from './ClosingLetter';
 
+gsap.registerPlugin(ScrollTrigger);
+
 interface AnniversaryPageProps {
   onNavigateClassic: () => void;
 }
@@ -17,6 +22,7 @@ export default function AnniversaryPage({ onNavigateClassic }: AnniversaryPagePr
   const bgAudioRef = useRef<HTMLAudioElement | null>(null);
   const fadeIntervalRef = useRef<number | null>(null);
   const wasMusicPlayingBeforeVoiceRef = useRef(false);
+  const lenisRef = useRef<Lenis | null>(null);
 
   const [unlocked, setUnlocked] = useState(false);
   const [gateDone, setGateDone] = useState(false);
@@ -32,6 +38,62 @@ export default function AnniversaryPage({ onNavigateClassic }: AnniversaryPagePr
       document.body.classList.remove('anniversary-mode');
     };
   }, []);
+
+  // Initialize Lenis smooth scroll with calm, damped inertia so fast wheel flicks stay steady
+  useEffect(() => {
+    const lenis = new Lenis({
+      lerp: 0.045,
+      wheelMultiplier: 0.45,
+      touchMultiplier: 0.75,
+      syncTouch: true,
+      syncTouchLerp: 0.05,
+      touchInertiaExponent: 1.3,
+      smoothWheel: true,
+      virtualScroll: (data) => {
+        // Softly compress sudden rapid wheel/trackpad spikes so fast scrolling moves steadily
+        const absY = Math.abs(data.deltaY);
+        if (absY > 120) {
+          const damped = 120 + (absY - 120) * 0.2;
+          data.deltaY = Math.sign(data.deltaY) * Math.min(damped, 175);
+        }
+        return true;
+      },
+    });
+    lenisRef.current = lenis;
+
+    lenis.on('scroll', ScrollTrigger.update);
+
+    const updateLenis = (time: number) => {
+      lenis.raf(time * 1000);
+    };
+    gsap.ticker.add(updateLenis);
+    gsap.ticker.lagSmoothing(0);
+
+    // Keep scrolling paused while the Entry Gate is still locked
+    if (!unlocked) {
+      lenis.stop();
+    }
+
+    return () => {
+      gsap.ticker.remove(updateLenis);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Pause Lenis while Entry Gate is locked or Shayari modal is open; refresh ScrollTrigger on unlock
+  useEffect(() => {
+    const lenis = lenisRef.current;
+    if (!lenis) return;
+
+    if (!unlocked || shayariOpen) {
+      lenis.stop();
+    } else {
+      lenis.start();
+      window.setTimeout(() => ScrollTrigger.refresh(), 80);
+    }
+  }, [unlocked, shayariOpen]);
 
   const clearFade = useCallback(() => {
     if (fadeIntervalRef.current !== null) {
@@ -128,6 +190,16 @@ export default function AnniversaryPage({ onNavigateClassic }: AnniversaryPagePr
     }
   }, [fadeAudioTo]);
 
+  const handleScrollToSection = useCallback((id: string) => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(target, { duration: 1.35 });
+    } else {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, []);
+
   return (
     <div className="relative min-h-screen">
       {/* Fixed GPU-composited Blush Stationery base background */}
@@ -146,7 +218,10 @@ export default function AnniversaryPage({ onNavigateClassic }: AnniversaryPagePr
       {!gateDone && (
         <EntryGate
           onUnlock={handleUnlock}
-          onComplete={() => setGateDone(true)}
+          onComplete={() => {
+            setGateDone(true);
+            ScrollTrigger.refresh();
+          }}
         />
       )}
 
@@ -155,6 +230,7 @@ export default function AnniversaryPage({ onNavigateClassic }: AnniversaryPagePr
           musicPlaying={musicPlaying}
           onToggleMusic={handleToggleMusic}
           isDarkZone={isDarkZone}
+          onScrollToSection={handleScrollToSection}
         />
       )}
 

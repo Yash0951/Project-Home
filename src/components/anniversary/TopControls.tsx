@@ -6,19 +6,24 @@ interface TopControlsProps {
   musicPlaying: boolean;
   onToggleMusic: () => void;
   isDarkZone?: boolean;
+  onScrollToSection?: (id: string) => void;
 }
 
 export default function TopControls({
   musicPlaying,
   onToggleMusic,
   isDarkZone = false,
+  onScrollToSection,
 }: TopControlsProps) {
   const [expanded, setExpanded] = useState(false);
   const [activeId, setActiveId] = useState<string>(CHAPTER_NAV_ITEMS[0].id);
   const pillRef = useRef<HTMLDivElement>(null);
+  const lastActiveRef = useRef<string>(CHAPTER_NAV_ITEMS[0].id);
 
   useEffect(() => {
-    const handleScroll = () => {
+    let ticking = false;
+    const updateActive = () => {
+      ticking = false;
       const marker = window.scrollY + window.innerHeight * 0.35;
       let current = CHAPTER_NAV_ITEMS[0].id;
       for (const item of CHAPTER_NAV_ITEMS) {
@@ -27,10 +32,20 @@ export default function TopControls({
           current = item.id;
         }
       }
-      setActiveId(current);
+      if (current !== lastActiveRef.current) {
+        lastActiveRef.current = current;
+        setActiveId(current);
+      }
     };
 
-    handleScroll();
+    const handleScroll = () => {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(updateActive);
+      }
+    };
+
+    updateActive();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
@@ -47,9 +62,13 @@ export default function TopControls({
   }, []);
 
   const scrollToSection = (id: string) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (onScrollToSection) {
+      onScrollToSection(id);
+    } else {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     }
     setExpanded(false);
   };

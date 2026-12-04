@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
 import {
   ENTRY_GATE_LOCKED,
   ENTRY_GATE_PUBLIC,
@@ -37,7 +37,6 @@ interface CrackLine {
   width: number;
 }
 
-// 10 perimeter endpoints around [0, 100] x [0, 100] with corner indices mapped cleanly
 const OUTER_RAYS: Point[] = [
   { x: 50, y: 0 },
   { x: 83, y: 0 },
@@ -51,7 +50,6 @@ const OUTER_RAYS: Point[] = [
   { x: 20, y: 0 },
 ];
 
-// Corners inserted between ray i and ray (i + 1) % 10
 const SECTOR_CORNERS: Record<number, Point> = {
   1: { x: 100, y: 0 },
   3: { x: 100, y: 100 },
@@ -101,9 +99,8 @@ function buildShatterGeometry(): { shards: ShardSpec[]; cracks: CrackLine[] } {
     const nx = vx / len;
     const ny = vy / len;
 
-    // Inner shards blast earlier & faster; outer shards follow smoothly with subtle gravity
-    const speed = ringIndex === 0 ? 310 : ringIndex === 1 ? 370 : 420;
-    const gravity = ringIndex === 0 ? 75 : ringIndex === 1 ? 110 : 140;
+    const speed = ringIndex === 0 ? 310 : ringIndex === 1 ? 375 : 430;
+    const gravity = ringIndex === 0 ? 75 : ringIndex === 1 ? 115 : 145;
     const sign = (sectorIndex + ringIndex) % 2 === 0 ? 1 : -1;
 
     shards.push({
@@ -120,7 +117,6 @@ function buildShatterGeometry(): { shards: ShardSpec[]; cracks: CrackLine[] } {
     });
   };
 
-  // 30 interlocking glass shards: 10 inner wedges + 10 mid quads + 10 outer edge polygons
   for (let i = 0; i < 10; i++) {
     const next = (i + 1) % 10;
     makeShard([CENTER, innerRing[i], innerRing[next]], 0, i);
@@ -132,8 +128,6 @@ function buildShatterGeometry(): { shards: ShardSpec[]; cracks: CrackLine[] } {
     makeShard(outerPts, 2, i);
   }
 
-  // 30 realistic crack lines:
-  // 1-10: Primary jagged radial fractures from center to perimeter
   for (let i = 0; i < 10; i++) {
     const p1 = innerRing[i];
     const p2 = midRing[i];
@@ -141,22 +135,20 @@ function buildShatterGeometry(): { shards: ShardSpec[]; cracks: CrackLine[] } {
     cracks.push({
       id: i,
       d: `M ${CENTER.x} ${CENTER.y} L ${p1.x} ${p1.y} L ${p2.x} ${p2.y} L ${p3.x} ${p3.y}`,
-      delay: (i % 4) * 0.018,
+      delay: (i % 4) * 0.016,
       width: 0.34,
     });
   }
-  // 11-20: Inner concentric stress ring cracks
   for (let i = 0; i < 10; i++) {
     const next = (i + 1) % 10;
     const midKink = lerpPoint(innerRing[i], innerRing[next], 0.5, i % 2 ? 1.2 : -1.2, -1.1);
     cracks.push({
       id: 10 + i,
       d: `M ${innerRing[i].x} ${innerRing[i].y} L ${midKink.x} ${midKink.y} L ${innerRing[next].x} ${innerRing[next].y}`,
-      delay: 0.08 + (i % 3) * 0.02,
+      delay: 0.07 + (i % 3) * 0.018,
       width: 0.28,
     });
   }
-  // 21-30: Outer concentric + secondary branching hairline fractures
   for (let i = 0; i < 10; i++) {
     const next = (i + 1) % 10;
     const branchStart = midRing[i];
@@ -167,7 +159,7 @@ function buildShatterGeometry(): { shards: ShardSpec[]; cracks: CrackLine[] } {
     cracks.push({
       id: 20 + i,
       d: `M ${branchStart.x} ${branchStart.y} L ${branchEnd.x} ${branchEnd.y}`,
-      delay: 0.13 + (i % 4) * 0.02,
+      delay: 0.12 + (i % 4) * 0.018,
       width: 0.24,
     });
   }
@@ -179,10 +171,17 @@ const { shards: GLASS_SHARDS, cracks: CRACK_LINES } = buildShatterGeometry();
 
 export default function EntryGate({ onUnlock, onComplete }: EntryGateProps) {
   const [dateInput, setDateInput] = useState('');
-  const [errorCount, setErrorCount] = useState(0);
   const [showError, setShowError] = useState(false);
   const [shattering, setShattering] = useState(false);
   const [isPublicMode, setIsPublicMode] = useState(() => isPublicAnniversaryMode());
+
+  const cardRef = useRef<HTMLDivElement>(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const shatterRootRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const flashRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const shardRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
     if (isPublicMode) return;
@@ -194,7 +193,139 @@ export default function EntryGate({ onUnlock, onComplete }: EntryGateProps) {
     return () => window.clearInterval(id);
   }, [isPublicMode]);
 
+  // Smooth GSAP entrance for the Entry Gate card
+  useEffect(() => {
+    if (!cardRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        cardRef.current,
+        { opacity: 0, y: 18, scale: 0.97 },
+        { opacity: 1, y: 0, scale: 1, duration: 0.65, ease: 'power3.out' }
+      );
+    });
+    return () => ctx.revert();
+  }, []);
+
+  // Unified GSAP timeline for the 30-crack-line + 30-shard Glass Shatter sequence
+  useEffect(() => {
+    if (!shattering) return;
+
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        onComplete: () => {
+          onComplete();
+        },
+      });
+
+      // Micro-jolt & dissolve the underlying gate card right as cracks finish propagating
+      if (surfaceRef.current) {
+        tl.to(
+          surfaceRef.current,
+          { scale: 0.985, duration: 0.14, ease: 'power2.out' },
+          0
+        ).to(
+          surfaceRef.current,
+          { scale: 1.03, opacity: 0, duration: 0.28, ease: 'power2.inOut' },
+          0.18
+        );
+      }
+
+      // Depth backdrop behind shards
+      if (backdropRef.current) {
+        tl.fromTo(
+          backdropRef.current,
+          { opacity: 0 },
+          { opacity: 0.78, duration: 0.22, ease: 'power2.out' },
+          0
+        ).to(
+          backdropRef.current,
+          { opacity: 0, duration: 1.35, ease: 'power3.out' },
+          0.35
+        );
+      }
+
+      // Impact shockwave flash
+      if (flashRef.current) {
+        tl.fromTo(
+          flashRef.current,
+          { opacity: 0.95, scale: 0.15, force3D: true },
+          { opacity: 0, scale: 2.25, duration: 0.6, ease: 'power3.out', force3D: true },
+          0
+        );
+      }
+
+      // Animate all 30 SVG crack lines via strokeDashoffset
+      if (svgRef.current) {
+        const paths = svgRef.current.querySelectorAll('path');
+        paths.forEach((p) => {
+          const len = p.getTotalLength();
+          const crackDelay = Number(p.getAttribute('data-delay') || 0);
+          gsap.set(p, { strokeDasharray: len, strokeDashoffset: len });
+          tl.to(
+            p,
+            { strokeDashoffset: 0, duration: 0.24, ease: 'power2.out' },
+            crackDelay
+          );
+        });
+        tl.to(
+          svgRef.current,
+          { opacity: 0, duration: 0.5, ease: 'power2.out' },
+          0.42
+        );
+      }
+
+      // Blast all 30 interlocking glass shards in 3D
+      shardRefs.current.forEach((el, idx) => {
+        const spec = GLASS_SHARDS[idx];
+        if (!el || !spec) return;
+        tl.fromTo(
+          el,
+          {
+            x: 0,
+            y: 0,
+            rotation: 0,
+            rotationX: 0,
+            rotationY: 0,
+            scale: 1,
+            opacity: 1,
+            transformPerspective: 1000,
+            force3D: true,
+          },
+          {
+            x: spec.dx,
+            y: spec.dy,
+            rotation: spec.rotate,
+            rotationX: spec.rotateX,
+            rotationY: spec.rotateY,
+            scale: 0.78,
+            opacity: 0,
+            duration: spec.duration,
+            ease: 'power4.out',
+            force3D: true,
+          },
+          spec.delay
+        );
+      });
+    }, shatterRootRef);
+
+    return () => ctx.revert();
+  }, [shattering, onComplete]);
+
   const gateCopy = isPublicMode ? ENTRY_GATE_PUBLIC : ENTRY_GATE_LOCKED;
+
+  const triggerShake = () => {
+    if (!cardRef.current) return;
+    gsap.fromTo(
+      cardRef.current,
+      { x: -10 },
+      {
+        x: 0,
+        duration: 0.45,
+        ease: 'elastic.out(1.2, 0.3)',
+        clearProps: 'x',
+      }
+    );
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -204,48 +335,26 @@ export default function EntryGate({ onUnlock, onComplete }: EntryGateProps) {
       setShowError(false);
       setShattering(true);
       onUnlock();
-      window.setTimeout(() => {
-        onComplete();
-      }, 1950);
     } else {
       setShowError(true);
-      setErrorCount((prev) => prev + 1);
+      triggerShake();
     }
   };
 
   return (
     <div
+      ref={shatterRootRef}
       className={`fixed inset-0 z-50 overflow-hidden perspective-1000 ${
         shattering ? 'pointer-events-none' : ''
       }`}
     >
-      {/* Entry Gate card surface — stays briefly during initial crack propagation (0..260ms) then fractures away */}
-      <motion.div
-        animate={
-          shattering
-            ? { opacity: [1, 1, 0], scale: [1, 0.985, 1.03] }
-            : { opacity: 1, scale: 1 }
-        }
-        transition={
-          shattering
-            ? { duration: 0.42, times: [0, 0.55, 1], ease: 'easeOut' }
-            : { duration: 0.2 }
-        }
+      {/* Entry Gate surface */}
+      <div
+        ref={surfaceRef}
         className="absolute inset-0 stationery-grid flex items-center justify-center p-4"
       >
-        <motion.div
-          key={errorCount}
-          initial={errorCount > 0 ? { x: 0 } : { opacity: 0, y: 14 }}
-          animate={
-            errorCount > 0
-              ? { x: [0, -10, 10, -8, 8, -4, 4, 0] }
-              : { opacity: 1, y: 0 }
-          }
-          transition={
-            errorCount > 0
-              ? { duration: 0.42, ease: 'easeInOut' }
-              : { duration: 0.55, ease: 'easeOut' }
-          }
+        <div
+          ref={cardRef}
           className="relative w-full max-w-md ruled-paper rounded-sm border border-[#D8A7B1]/70 shadow-xl shadow-[#9E475B]/10 p-7 sm:p-10"
         >
           <div className="masking-tape absolute -top-3 left-1/2 -translate-x-1/2 w-24 h-6 -rotate-1" />
@@ -278,121 +387,74 @@ export default function EntryGate({ onUnlock, onComplete }: EntryGateProps) {
               />
             </div>
 
-            <AnimatePresence>
-              {showError && (
-                <motion.p
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  className="font-[IBM_Plex_Mono] text-xs text-[#9E475B] text-center tracking-wide"
-                >
-                  {gateCopy.errorLabel}
-                </motion.p>
-              )}
-            </AnimatePresence>
+            {showError && (
+              <p className="font-[IBM_Plex_Mono] text-xs text-[#9E475B] text-center tracking-wide">
+                {gateCopy.errorLabel}
+              </p>
+            )}
 
-            <motion.button
+            <button
               type="submit"
-              whileHover={{ y: -1 }}
-              whileTap={{ scale: 0.985 }}
-              className="w-full py-3 px-5 bg-[#9E475B] hover:bg-[#7A3B4B] text-[#FFFDFB] font-[IBM_Plex_Mono] text-xs tracking-[0.16em] uppercase rounded-sm transition-colors shadow-sm"
+              className="w-full py-3 px-5 bg-[#9E475B] hover:bg-[#7A3B4B] active:scale-[0.985] text-[#FFFDFB] font-[IBM_Plex_Mono] text-xs tracking-[0.16em] uppercase rounded-sm transition-all shadow-sm"
             >
               {gateCopy.submitLabel}
-            </motion.button>
+            </button>
           </form>
 
           <div className="mt-6 pt-4 border-t border-dashed border-[#D8A7B1]/60 flex items-center justify-between font-[IBM_Plex_Mono] text-[10px] tracking-widest text-[#7A3B4B]/70 uppercase">
             <span>Vol. 01</span>
             <span>{gateCopy.footerStamp}</span>
           </div>
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
 
-      {/* Intense 30-Crack Realistic Glass Shatter Sequence */}
+      {/* Intense 30-Crack GSAP Glass Shatter Sequence */}
       {shattering && (
         <div className="absolute inset-0">
-          {/* Dark depth layer behind shards so glass edges and fractures stand out sharply */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: [0, 0.78, 0.65, 0] }}
-            transition={{ duration: 1.75, times: [0, 0.14, 0.36, 1], ease: [0.22, 1, 0.36, 1] }}
-            className="absolute inset-0 bg-[#1B1014]"
-          />
+          <div ref={backdropRef} className="absolute inset-0 bg-[#1B1014]" />
 
-          {/* Impact shockwave flash */}
-          <motion.div
-            initial={{ opacity: 0.95, scale: 0.15 }}
-            animate={{ opacity: 0, scale: 2.2 }}
-            transition={{ duration: 0.58, ease: 'easeOut' }}
+          <div
+            ref={flashRef}
             className="absolute inset-0 z-30 bg-[radial-gradient(circle_at_center,rgba(255,253,251,0.95)_0%,rgba(244,203,212,0.55)_28%,transparent_66%)]"
           />
 
-          {/* 30 Animated Glass Crack Lines (dark refraction shadow + white specular edge) */}
-          <motion.svg
+          <svg
+            ref={svgRef}
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
-            initial={{ opacity: 1 }}
-            animate={{ opacity: [1, 1, 0] }}
-            transition={{ duration: 0.92, times: [0, 0.45, 1], ease: 'easeOut' }}
             className="absolute inset-0 w-full h-full z-20 pointer-events-none"
           >
             {CRACK_LINES.map((crack) => (
               <g key={crack.id}>
-                <motion.path
+                <path
                   d={crack.d}
+                  data-delay={crack.delay}
                   fill="none"
                   stroke="#2E1F24"
                   strokeWidth={crack.width * 1.45}
                   strokeOpacity={0.62}
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  initial={{ pathLength: 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={{ duration: 0.24, delay: crack.delay, ease: 'easeOut' }}
                 />
-                <motion.path
+                <path
                   d={crack.d}
+                  data-delay={crack.delay}
                   fill="none"
                   stroke="#FFFDFB"
                   strokeWidth={crack.width * 0.75}
                   strokeOpacity={0.96}
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  initial={{ pathLength: 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={{ duration: 0.24, delay: crack.delay, ease: 'easeOut' }}
                 />
               </g>
             ))}
-          </motion.svg>
+          </svg>
 
-          {/* 30 Interlocking Frosted Glass Shards */}
-          {GLASS_SHARDS.map((shard) => (
-            <motion.div
+          {GLASS_SHARDS.map((shard, idx) => (
+            <div
               key={shard.id}
-              initial={{
-                x: 0,
-                y: 0,
-                rotate: 0,
-                rotateX: 0,
-                rotateY: 0,
-                scale: 1,
-                opacity: 1,
-              }}
-              animate={{
-                x: shard.dx,
-                y: shard.dy,
-                rotate: shard.rotate,
-                rotateX: shard.rotateX,
-                rotateY: shard.rotateY,
-                scale: 0.78,
-                opacity: [1, 0.95, 0],
-              }}
-              transition={{
-                duration: shard.duration,
-                delay: shard.delay,
-                times: [0, 0.48, 1],
-                ease: [0.16, 1, 0.3, 1],
+              ref={(el) => {
+                shardRefs.current[idx] = el;
               }}
               style={{
                 clipPath: shard.clipPath,
@@ -408,7 +470,7 @@ export default function EntryGate({ onUnlock, onComplete }: EntryGateProps) {
                     'inset 0 0 0 1.5px rgba(255, 253, 251, 0.9), inset 0 0 18px rgba(46, 31, 36, 0.14)',
                 }}
               />
-            </motion.div>
+            </div>
           ))}
         </div>
       )}

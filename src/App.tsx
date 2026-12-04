@@ -26,8 +26,14 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
+  const navigateToAnniversary = () => {
+    window.history.pushState({}, '', '/');
+    setClassicRoute(false);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
   if (classicRoute) {
-    return <ClassicApp />;
+    return <ClassicApp onNavigateAnniversary={navigateToAnniversary} />;
   }
 
   return <AnniversaryPage onNavigateClassic={navigateToClassic} />;

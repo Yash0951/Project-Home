@@ -16,11 +16,23 @@ const navItems = [
   { id: 'forever', emoji: '❤️', label: 'Forever' },
 ];
 
-export default function Navigation() {
+interface NavigationProps {
+  onNavigateAnniversary?: () => void;
+}
+
+export default function Navigation({ onNavigateAnniversary }: NavigationProps) {
   const { comfortMode } = useApp();
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   useScrollLock(isOpen);
+
+  const handleGoAnniversary = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (onNavigateAnniversary) {
+      e.preventDefault();
+      setIsOpen(false);
+      onNavigateAnniversary();
+    }
+  };
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
@@ -60,6 +72,32 @@ export default function Navigation() {
       >
         ♡ Project Home
       </motion.div>
+
+      {/* Redirect link back to 1-Year Anniversary (/) */}
+      <motion.a
+        href="/"
+        onClick={handleGoAnniversary}
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.8, delay: 0.05 }}
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
+        style={{ backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' }}
+        className={`fixed top-3 right-15 z-50 px-3 sm:px-4 py-2 rounded-full font-[Poppins] text-xs font-medium
+          transition-all duration-500 select-none flex items-center gap-1.5
+          ${scrolled
+            ? comfortMode
+              ? 'bg-deep-night/90 text-moonlight shadow-lg shadow-lavender/10 border border-lavender/20'
+              : 'bg-cream/90 text-rose-gold shadow-lg shadow-rose-gold/10 border border-rose-gold/20'
+            : comfortMode
+              ? 'bg-deep-night/60 text-moonlight border border-lavender/10'
+              : 'bg-cream/60 text-rose-gold border border-rose-gold/10'
+          }`}
+      >
+        <span>✨</span>
+        <span className="sm:hidden">Anniversary</span>
+        <span className="hidden sm:inline">1-Year Anniversary</span>
+      </motion.a>
 
       {/* Menu button — always visible */}
       <motion.button
@@ -131,9 +169,21 @@ export default function Navigation() {
                   </motion.button>
                 ))}
               </div>
+              <a
+                href="/"
+                onClick={handleGoAnniversary}
+                className={`mt-5 w-full py-3 px-4 rounded-xl flex items-center justify-center gap-2 font-[Poppins] text-xs font-medium border transition-colors
+                  ${comfortMode
+                    ? 'border-lavender/25 text-moonlight hover:bg-lavender/10'
+                    : 'border-rose-gold/25 text-rose-gold hover:bg-rose-gold/10'}`}
+              >
+                <span>✨</span>
+                <span>Visit 1-Year Anniversary Experience →</span>
+              </a>
+
               <motion.button
                 onClick={() => setIsOpen(false)}
-                className={`mt-8 w-full py-3 rounded-xl text-center font-[Poppins] text-sm
+                className={`mt-3 w-full py-3 rounded-xl text-center font-[Poppins] text-sm
                   ${comfortMode ? 'text-lavender/40' : 'text-warm-brown/40'}`}
                 whileHover={{ scale: 1.02 }}
               >

@@ -90,7 +90,7 @@ function FlipPolaroid({ chapter }: { chapter: StoryChapter }) {
             <p className="font-[IBM_Plex_Mono] text-[10px] tracking-[0.18em] uppercase text-[#9E475B] mb-3">
               {chapter.backNoteTitle}
             </p>
-            <p className="font-[Caveat] text-xl sm:text-2xl text-[#2E1F24] leading-[1.45]">
+            <p className="font-[Caveat] text-xl sm:text-2xl text-[#2E1F24] leading-[1.45] whitespace-pre-line">
               {chapter.backNote}
             </p>
           </div>
@@ -112,6 +112,8 @@ function FlipPolaroid({ chapter }: { chapter: StoryChapter }) {
 export default function StoryTimeline() {
   const sectionRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
+  const infiniteWrapRef = useRef<HTMLDivElement>(null);
+  const infinityPathRef = useRef<SVGPathElement>(null);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -174,6 +176,41 @@ export default function StoryTimeline() {
           );
         }
       });
+
+      // Infinite timeline tail + hand-drawn SVG infinity loop reveal after Chapter 4
+      if (infiniteWrapRef.current) {
+        gsap.fromTo(
+          infiniteWrapRef.current,
+          { opacity: 0, y: 18 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.8,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: infiniteWrapRef.current,
+              start: 'top 90%',
+              once: true,
+            },
+          }
+        );
+      }
+
+      if (infinityPathRef.current) {
+        const path = infinityPathRef.current;
+        const len = path.getTotalLength();
+        gsap.set(path, { strokeDasharray: len, strokeDashoffset: len });
+        gsap.to(path, {
+          strokeDashoffset: 0,
+          duration: 1.35,
+          ease: 'power2.inOut',
+          scrollTrigger: {
+            trigger: infiniteWrapRef.current,
+            start: 'top 88%',
+            once: true,
+          },
+        });
+      }
     }, sectionRef);
 
     return () => ctx.revert();
@@ -183,15 +220,15 @@ export default function StoryTimeline() {
     <section
       id="story-chapters"
       ref={sectionRef}
-      className="relative pt-8 sm:pt-12 pb-16 sm:pb-24 px-4 sm:px-6"
+      className="relative pt-8 sm:pt-12 pb-12 sm:pb-16 px-4 sm:px-6"
     >
       <div className="max-w-4xl mx-auto">
         <div ref={headerRef} className="text-center mb-12 sm:mb-16">
           <p className="font-[IBM_Plex_Mono] text-[11px] tracking-[0.22em] uppercase text-[#9E475B] mb-3">
-            DIARY TIMELINE · FOUR CHAPTERS
+            DIARY TIMELINE · CHAPTERS I — ∞
           </p>
           <h2 className="font-[Cormorant_Garamond] text-4xl sm:text-5xl font-semibold text-[#2E1F24] mb-4">
-            Kahaani hamare pehle saal ki
+            4 Chapters Lead to Infinite
           </h2>
           <p className="font-[Inter] text-base sm:text-lg text-[#5C434B] max-w-xl mx-auto">
             Har tasveer ke peeche ek chhoti si baat chhupi hai — kisi bhi Polaroid par tap karke uska pichhla panna padho.
@@ -237,7 +274,7 @@ export default function StoryTimeline() {
                           {chapter.title}
                         </h3>
 
-                        <p className="font-[Inter] text-base sm:text-[17px] text-[#4A353C] leading-relaxed mb-5">
+                        <p className="font-[Inter] text-base sm:text-[17px] text-[#4A353C] leading-relaxed mb-5 whitespace-pre-line">
                           {chapter.story}
                         </p>
 
@@ -260,6 +297,59 @@ export default function StoryTimeline() {
               );
             })}
           </div>
+
+          {/* Infinite Continuation Line Extension after Chapter 4 */}
+          <div className="relative h-14 sm:h-16" aria-hidden="true">
+            <div className="hidden md:block absolute left-1/2 top-0 bottom-0 -translate-x-1/2 border-l-2 border-dashed border-[#D8A7B1]/80" />
+            <div
+              className="md:hidden absolute left-4 top-0 bottom-0 border-l-2 border-dashed border-[#D8A7B1]/80"
+              style={{
+                maskImage: 'linear-gradient(to bottom, black 25%, transparent 100%)',
+                WebkitMaskImage: 'linear-gradient(to bottom, black 25%, transparent 100%)',
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Infinite Chapter Node (∞) */}
+        <div
+          ref={infiniteWrapRef}
+          className="relative flex flex-col items-center text-center pt-1 pb-2"
+        >
+          <div className="relative bg-[#FFFDFB] border border-[#D8A7B1]/80 rounded-full px-6 py-3 shadow-sm shadow-[#9E475B]/10 flex items-center justify-center">
+            <svg
+              viewBox="0 0 96 40"
+              className="w-16 sm:w-20 h-8 overflow-visible"
+              aria-hidden="true"
+            >
+              <path
+                ref={infinityPathRef}
+                d="M 48 20 C 38 6, 14 6, 14 20 C 14 34, 38 34, 48 20 C 58 6, 82 6, 82 20 C 82 34, 58 34, 48 20 Z"
+                fill="none"
+                stroke="#9E475B"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+
+          {/* Trailing dotted tail fading outward into infinity */}
+          <div
+            aria-hidden="true"
+            className="mt-3 flex flex-col items-center gap-2"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[#9E475B]/75" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#9E475B]/45" />
+            <span className="w-1 h-1 rounded-full bg-[#9E475B]/25" />
+          </div>
+
+          <p className="mt-3 font-[IBM_Plex_Mono] text-[11px] tracking-[0.22em] uppercase text-[#9E475B]">
+            CHAPTER ∞ · STILL BEING WRITTEN
+          </p>
+          <p className="mt-1 font-[Caveat] text-xl text-[#5C434B]">
+            Aur baaki ki poori zindagi abhi likhni baaki hai...
+          </p>
         </div>
       </div>
     </section>
